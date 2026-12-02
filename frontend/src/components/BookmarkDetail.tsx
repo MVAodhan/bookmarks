@@ -5,7 +5,7 @@ import { copyText } from '../lib/clipboard';
 import { formatDate, thumbFor } from '../lib/display';
 import { parseTags } from '../lib/tags';
 import type { BookmarkRecord } from '../types';
-import { ArrowLeftIcon, CheckIcon, CopyIcon, ExternalLinkIcon } from './icons';
+import { ArrowLeftIcon, CheckIcon, CopyIcon, ExternalLinkIcon, TrashIcon } from './icons';
 
 interface BookmarkDetailProps {
   id: string;
@@ -14,9 +14,17 @@ interface BookmarkDetailProps {
   onBack: () => void;
   /** Called after a successful save so the app can refresh its lists. */
   onSaved: () => void;
+  /** Called after a successful delete; the bookmark no longer exists. */
+  onDelete: () => void;
 }
 
-export default function BookmarkDetail({ id, collections, onBack, onSaved }: BookmarkDetailProps) {
+export default function BookmarkDetail({
+  id,
+  collections,
+  onBack,
+  onSaved,
+  onDelete,
+}: BookmarkDetailProps) {
   const [record, setRecord] = useState<BookmarkRecord | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [title, setTitle] = useState('');
@@ -32,8 +40,11 @@ export default function BookmarkDetail({ id, collections, onBack, onSaved }: Boo
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const savedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const confirmTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const tags = useMemo(() => parseTags(tagsInput), [tagsInput]);
 
@@ -44,6 +55,7 @@ export default function BookmarkDetail({ id, collections, onBack, onSaved }: Boo
     setLoadError(null);
     setSaved(false);
     setCopied(false);
+    setConfirmingDelete(false);
 
     const numericId = Number(id);
     if (!Number.isFinite(numericId)) {
@@ -79,6 +91,7 @@ export default function BookmarkDetail({ id, collections, onBack, onSaved }: Boo
     () => () => {
       clearTimeout(copiedTimer.current);
       clearTimeout(savedTimer.current);
+      clearTimeout(confirmTimer.current);
     },
     [],
   );
@@ -88,6 +101,29 @@ export default function BookmarkDetail({ id, collections, onBack, onSaved }: Boo
       setCopied(true);
       clearTimeout(copiedTimer.current);
       copiedTimer.current = setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (deleting) return;
+    // Two-step confirm: the first click arms the button, the second deletes.
+    if (!confirmingDelete) {
+      setConfirmingDelete(true);
+      clearTimeout(confirmTimer.current);
+      confirmTimer.current = setTimeout(() => setConfirmingDelete(false), 4000);
+      return;
+    }
+    setDeleting(true);
+    setError(null);
+    try {
+      await BookmarkService.DeleteBookmark(Number(id));
+      clearTimeout(confirmTimer.current);
+      onDelete();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      setConfirmingDelete(false);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -187,6 +223,16 @@ export default function BookmarkDetail({ id, collections, onBack, onSaved }: Boo
           >
             <ExternalLinkIcon size={15} />
           </a>
+          <button
+            type="button"
+            className={confirmingDelete ? 'btn-danger confirm' : 'btn-danger'}
+            onClick={handleDelete}
+            disabled={deleting}
+            title="Delete bookmark"
+          >
+            <TrashIcon size={14} />
+            {deleting ? 'Deleting…' : confirmingDelete ? 'Confirm delete' : 'Delete'}
+          </button>
         </div>
       </div>
 

@@ -836,6 +836,34 @@ input,
     font-weight: 600;
 }
 
+.btn-danger {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #e2694d;
+    background: transparent;
+    border: 1px solid rgba(226, 105, 77, 0.4);
+}
+
+.btn-danger:hover {
+    background: rgba(226, 105, 77, 0.12);
+}
+
+.btn-danger.confirm {
+    color: #2a0f08;
+    background: #e2694d;
+    border-color: #e2694d;
+}
+
+.btn-danger:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
 .detail-footer {
     display: flex;
     justify-content: flex-end;

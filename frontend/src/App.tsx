@@ -135,6 +135,11 @@ function App() {
             collections={collectionNames}
             onBack={() => navigate({ name: 'list' })}
             onSaved={refreshBookmarks}
+            onDelete={() => {
+              refreshBookmarks();
+              refreshCollections();
+              navigate({ name: 'list' });
+            }}
           />
         ) : (
           <>

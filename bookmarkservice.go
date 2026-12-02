@@ -363,6 +363,31 @@ func (s *BookmarkService) UpdateBookmark(id int64, options UpdateBookmarkOptions
 	return s.GetBookmark(id)
 }
 
+// DeleteBookmark removes a bookmark and its tag links, pruning tags that no
+// longer belong to any bookmark.
+func (s *BookmarkService) DeleteBookmark(id int64) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	result, err := tx.Exec(`DELETE FROM bookmarks WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if affected, err := result.RowsAffected(); err == nil && affected == 0 {
+		return fmt.Errorf("bookmark %d not found", id)
+	}
+	if _, err := tx.Exec(`DELETE FROM bookmark_tags WHERE bookmark_id = ?`, id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tag_id FROM bookmark_tags)`); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // CreateCollection adds a new (empty) collection. Names are unique,
 // case-insensitively; "Unsorted" is built in and cannot be created.
 func (s *BookmarkService) CreateCollection(name string) (*Collection, error) {

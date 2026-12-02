@@ -18,7 +18,7 @@ import * as $models from "./models.js";
  * AddBookmark stores a new bookmark and its tags, returning the created record.
  */
 export function AddBookmark(options: $models.AddBookmarkOptions): $CancellablePromise<$models.Bookmark | null> {
-  return $Call.ByID(1721976268, options);
+    return $Call.ByID(1721976268, options);
 }
 
 /**
@@ -26,14 +26,22 @@ export function AddBookmark(options: $models.AddBookmarkOptions): $CancellablePr
  * case-insensitively; "Unsorted" is built in and cannot be created.
  */
 export function CreateCollection(name: string): $CancellablePromise<$models.Collection | null> {
-  return $Call.ByID(790707785, name);
+    return $Call.ByID(790707785, name);
+}
+
+/**
+ * DeleteBookmark removes a bookmark and its tag links, pruning tags that no
+ * longer belong to any bookmark.
+ */
+export function DeleteBookmark(id: number): $CancellablePromise<void> {
+    return $Call.ByID(182375018, id);
 }
 
 /**
  * GetBookmark returns a single bookmark with its tags.
  */
 export function GetBookmark(id: number): $CancellablePromise<$models.Bookmark | null> {
-  return $Call.ByID(2692151707, id);
+    return $Call.ByID(2692151707, id);
 }
 
 /**
@@ -44,14 +52,14 @@ export function GetBookmark(id: number): $CancellablePromise<$models.Bookmark | 
  * collections so imported bookmarks land in the sidebar.
  */
 export function ImportCSV(path: string): $CancellablePromise<$models.ImportResult | null> {
-  return $Call.ByID(1942702444, path);
+    return $Call.ByID(1942702444, path);
 }
 
 /**
  * ListBookmarks returns every bookmark, newest first, with their tag names.
  */
 export function ListBookmarks(): $CancellablePromise<($models.Bookmark | null)[] | null> {
-  return $Call.ByID(3386884954);
+    return $Call.ByID(3386884954);
 }
 
 /**
@@ -59,7 +67,7 @@ export function ListBookmarks(): $CancellablePromise<($models.Bookmark | null)[]
  * counts, alphabetically. "Unsorted" is implicit and not listed.
  */
 export function ListCollections(): $CancellablePromise<($models.Collection | null)[] | null> {
-  return $Call.ByID(885834770);
+    return $Call.ByID(885834770);
 }
 
 /**
@@ -67,5 +75,5 @@ export function ListCollections(): $CancellablePromise<($models.Collection | nul
  * returning the updated record.
  */
 export function UpdateBookmark(id: number, options: $models.UpdateBookmarkOptions): $CancellablePromise<$models.Bookmark | null> {
-  return $Call.ByID(2078245452, id, options);
+    return $Call.ByID(2078245452, id, options);
 }

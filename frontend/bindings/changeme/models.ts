@@ -7,78 +7,63 @@
  * optional additional fields and may be nil.
  */
 export interface AddBookmarkOptions {
-  "title": string;
-  "url": string;
-  "tags": string[] | null;
-  "collection": string;
-  "description": string | null;
-  "note": string | null;
-  "coverUrl": string | null;
-  "highlights": string | null;
-  "favorite": boolean | null;
+    "title": string;
+    "url": string;
+    "tags": string[] | null;
+    "collection": string;
+    "description": string | null;
+    "note": string | null;
+    "coverUrl": string | null;
+    "highlights": string | null;
+    "favorite": boolean | null;
 }
 
 /**
  * Bookmark is a stored bookmark as returned to the frontend.
  */
 export interface Bookmark {
-  "id": number;
-  "title": string;
-  "url": string;
-  "description": string;
-  "note": string;
-  "coverUrl": string;
-  "highlights": string;
-  "favorite": boolean;
-  "domain": string;
-  "tags": string[] | null;
-  "collection": string;
-  "createdAt": string;
-}
-
-/**
- * UpdateBookmarkOptions are the editable fields for an existing bookmark.
- */
-export interface UpdateBookmarkOptions {
-  "title": string;
-  "url": string;
-  "description": string;
-  "note": string;
-  "coverUrl": string;
-  "highlights": string;
-  "favorite": boolean;
-  "collection": string;
-  "tags": string[] | null;
+    "id": number;
+    "title": string;
+    "url": string;
+    "description": string;
+    "note": string;
+    "coverUrl": string;
+    "highlights": string;
+    "favorite": boolean;
+    "domain": string;
+    "tags": string[] | null;
+    "collection": string;
+    "createdAt": string;
 }
 
 /**
  * Collection is a user-created grouping of bookmarks.
  */
 export interface Collection {
-  "name": string;
-  "count": number;
+    "name": string;
+    "count": number;
 }
 
 /**
  * ImportResult reports the outcome of a CSV import.
  */
 export interface ImportResult {
-  "imported": number;
-  "skipped": number;
-  "total": number;
+    "imported": number;
+    "skipped": number;
+    "total": number;
 }
 
 /**
  * UpdateBookmarkOptions are the editable fields for an existing bookmark.
  */
 export interface UpdateBookmarkOptions {
-  "title": string;
-  "url": string;
-  "description": string;
-  "note": string;
-  "coverUrl": string;
-  "highlights": string;
-  "favorite": boolean;
-  "collection": string;
-  "tags": string[] | null;
+    "title": string;
+    "url": string;
+    "description": string;
+    "note": string;
+    "coverUrl": string;
+    "highlights": string;
+    "favorite": boolean;
+    "collection": string;
+    "tags": string[] | null;
 }
