@@ -1,59 +1,69 @@
-# Welcome to Your New Wails3 Project!
+# Gollama
 
-Congratulations on generating your Wails3 application! This README will guide you through the next steps to get your project up and running.
+A local-first bookmark manager for macOS, built with [Wails v3](https://v3.wails.io/) — a Go backend and a React/TypeScript frontend.
 
-## Getting Started
+Bookmarks live in a SQLite database under `~/.bookmark`, so everything stays on your machine. On top of normal bookmark management (collections, favourites, tags, search, CSV import/export) there's an AI feature that reads a markdown document and turns it into a ready-to-review bookmark suggestion, using a model served locally — [Ollama](https://ollama.com) by default.
 
-1. Navigate to your project directory in the terminal.
+## Features
 
-2. To run your application in development mode, use the following command:
+- Add, edit, delete and search bookmarks, with normalised tags and collections
+- Favourites, per-bookmark notes and highlights
+- CSV import and export
+- **AI bookmark generation**: pick a markdown file and let a local model draft the title, URL, description, tags and collection for you to review before saving
+- Documents already turned into bookmarks are tracked by content hash, so they stop appearing as generation sources (edit the file and it's offered again)
 
-   ```
-   wails3 dev
-   ```
+## Requirements
 
-   This will start your application and enable hot-reloading for both frontend and backend changes.
+- **Go** 1.26 or newer
+- **Node.js** and npm (builds the React frontend)
+- **Wails v3 CLI** — `wails3 version` should report 3.1.0
+- **Xcode Command Line Tools** — needed for cgo (SQLite) and code signing
 
-3. To build your application for production, use:
+The AI feature additionally needs a running OpenAI-compatible model server (see [Configuration](#configuration)).
 
-   ```
-   wails3 build
-   ```
+## Running in development
 
-   This will create a production-ready executable in the `build` directory.
+```sh
+wails3 dev
+```
 
-## Exploring Wails3 Features
+This starts the app with hot reload for both the Go backend and the frontend. Frontend dependencies are installed automatically on the first run.
 
-Now that you have your project set up, it's time to explore the features that Wails3 offers:
+## Building and packaging
 
-1. **Check out the examples**: The best way to learn is by example. Visit the `examples` directory in the `v3/examples` directory to see various sample applications.
+Build a production binary:
 
-2. **Run an example**: To run any of the examples, navigate to the example's directory and use:
+```sh
+wails3 build GOOS=darwin
+```
 
-   ```
-   go run .
-   ```
+Package it as a macOS `.app` bundle:
 
-   Note: Some examples may be under development during the alpha phase.
+```sh
+wails3 package GOOS=darwin
+```
 
-3. **Explore the documentation**: Visit the [Wails3 documentation](https://v3.wails.io/) for in-depth guides and API references.
+## Configuration
 
-4. **Join the community**: Have questions or want to share your progress? Join the [Wails Discord](https://discord.gg/JDdSxwjhGf) or visit the [Wails discussions on GitHub](https://github.com/wailsapp/wails/discussions).
+The AI service reads these environment variables, all optional:
 
-## Project Structure
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `BOOKMARKS_MD_DIR` | `/Users/aodhanhamilton/Documents/test` | Folder scanned for top-level `.md` files to generate bookmarks from. The fallback is a hardcoded absolute path in `aiservice.go`, so set this explicitly on any other machine |
+| `HARNESS_BASE_URL` | `http://localhost:11434/v1` | OpenAI-compatible chat endpoint (Ollama's) |
+| `HARNESS_MODEL` | `gemma4:e4b` | Model to use |
+| `HARNESS_API_KEY` | — | Sent as a bearer token if set |
+| `HARNESS_TIMEOUT_SECONDS` | `600` | How long to wait for the model; local models can be slow to load |
 
-Take a moment to familiarize yourself with your project structure:
+## Project layout
 
-- `frontend/`: Contains your frontend code (HTML, CSS, JavaScript/TypeScript)
-- `main.go`: The entry point of your Go backend
-- `app.go`: Define your application structure and methods here
-- `wails.json`: Configuration file for your Wails project
+```
+main.go              app entry point, window and service registration
+bookmarkservice.go   SQLite storage: bookmarks, collections, tags, CSV import/export
+aiservice.go         markdown → bookmark suggestion via a local model
+build/               Wails build assets, icons and per-platform build files
+frontend/            React + TypeScript UI (Vite); bindings/ is generated
+PROJECT.md           detailed architecture notes
+```
 
-## Next Steps
-
-1. Modify the frontend in the `frontend/` directory to create your desired UI.
-2. Add backend functionality in `main.go`.
-3. Use `wails3 dev` to see your changes in real-time.
-4. When ready, build your application with `wails3 build`.
-
-Happy coding with Wails3! If you encounter any issues or have questions, don't hesitate to consult the documentation or reach out to the Wails community.
+See [PROJECT.md](PROJECT.md) for a deeper look at the architecture, the AI parsing fallbacks and source-file tracking.
