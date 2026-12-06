@@ -49,7 +49,7 @@ The AI service reads these environment variables, all optional:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `BOOKMARKS_MD_DIR` | `/Users/aodhanhamilton/Documents/test` | Folder scanned for top-level `.md` files to generate bookmarks from. The fallback is a hardcoded absolute path in `aiservice.go`, so set this explicitly on any other machine |
+| `BOOKMARKS_MD_DIR` | — | Folder scanned for top-level `.md` files to generate bookmarks from. The fallback is a hardcoded absolute path in `aiservice.go`, so set this explicitly on any other machine |
 | `HARNESS_BASE_URL` | `http://localhost:11434/v1` | OpenAI-compatible chat endpoint (Ollama's) |
 | `HARNESS_MODEL` | `gemma4:e4b` | Model to use |
 | `HARNESS_API_KEY` | — | Sent as a bearer token if set |
