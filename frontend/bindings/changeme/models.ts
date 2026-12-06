@@ -16,6 +16,13 @@ export interface AddBookmarkOptions {
     "coverUrl": string | null;
     "highlights": string | null;
     "favorite": boolean | null;
+
+    /**
+     * SourceFile is the bare name of the markdown file (from the AI source
+     * folder) this bookmark was generated from, if any. It is recorded so the
+     * file is excluded from future AI generation sources.
+     */
+    "sourceFile": string | null;
 }
 
 /**
@@ -34,6 +41,18 @@ export interface Bookmark {
     "tags": string[] | null;
     "collection": string;
     "createdAt": string;
+}
+
+/**
+ * BookmarkSuggestion is AI-generated bookmark content for the user to review
+ * and edit before saving.
+ */
+export interface BookmarkSuggestion {
+    "title": string;
+    "url": string;
+    "description": string;
+    "tags": string[] | null;
+    "collection": string;
 }
 
 /**

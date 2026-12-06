@@ -6,6 +6,7 @@ import SearchBar from './components/SearchBar';
 import ListHeader from './components/ListHeader';
 import BookmarkList from './components/BookmarkList';
 import EmptyState from './components/EmptyState';
+import AboutDialog from './components/AboutDialog';
 import AddBookmarkDialog from './components/AddBookmarkDialog';
 import AddCollectionDialog from './components/AddCollectionDialog';
 import ImportCsvDialog from './components/ImportCsvDialog';
@@ -26,8 +27,10 @@ function App() {
   const [bookmarks, setBookmarks] = useState<Bookmark[] | null>(null);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [bookmarkDialogOpen, setBookmarkDialogOpen] = useState(false);
+  const [bookmarkDialogAI, setBookmarkDialogAI] = useState(false);
   const [collectionDialogOpen, setCollectionDialogOpen] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [aboutDialogOpen, setAboutDialogOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const [route, navigate] = useHashRoute();
 
@@ -147,8 +150,16 @@ function App() {
               ref={searchRef}
               query={query}
               onQueryChange={setQuery}
-              onAddBookmark={() => setBookmarkDialogOpen(true)}
+              onAddBookmark={() => {
+                setBookmarkDialogAI(false);
+                setBookmarkDialogOpen(true);
+              }}
+              onAddBookmarkAI={() => {
+                setBookmarkDialogAI(true);
+                setBookmarkDialogOpen(true);
+              }}
               onImportCSV={() => setImportDialogOpen(true)}
+              onAbout={() => setAboutDialogOpen(true)}
             />
             <ListHeader icon={header.icon} title={header.title} />
 
@@ -169,6 +180,7 @@ function App() {
       <AddBookmarkDialog
         open={bookmarkDialogOpen}
         collections={collectionNames}
+        aiMode={bookmarkDialogAI}
         onClose={() => setBookmarkDialogOpen(false)}
         onAdded={refreshBookmarks}
       />
@@ -185,6 +197,7 @@ function App() {
           refreshCollections();
         }}
       />
+      <AboutDialog open={aboutDialogOpen} onClose={() => setAboutDialogOpen(false)} />
     </div>
   );
 }

@@ -1,8 +1,10 @@
 package main
 
 import (
+	"crypto/sha256"
 	"database/sql"
 	"encoding/csv"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/url"
@@ -43,6 +45,10 @@ type AddBookmarkOptions struct {
 	CoverURL    *string  `json:"coverUrl"`
 	Highlights  *string  `json:"highlights"`
 	Favorite    *bool    `json:"favorite"`
+	// SourceFile is the bare name of the markdown file (from the AI source
+	// folder) this bookmark was generated from, if any. It is recorded so the
+	// file is excluded from future AI generation sources.
+	SourceFile *string `json:"sourceFile"`
 }
 
 // Collection is a user-created grouping of bookmarks.
@@ -86,6 +92,18 @@ CREATE TABLE IF NOT EXISTS bookmark_tags (
 	bookmark_id INTEGER NOT NULL REFERENCES bookmarks(id) ON DELETE CASCADE,
 	tag_id      INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
 	PRIMARY KEY (bookmark_id, tag_id)
+);
+
+-- Markdown files from the AI source folder that have been turned into
+-- bookmarks. content_hash is the file's SHA-256 at bookmark time: if the file
+-- is later edited the hash no longer matches and it is offered as a source
+-- again. Deleting the bookmark removes the row (ON DELETE CASCADE), offering
+-- the file again.
+CREATE TABLE IF NOT EXISTS source_files (
+	file_name    TEXT PRIMARY KEY,
+	content_hash TEXT NOT NULL,
+	bookmark_id  INTEGER NOT NULL REFERENCES bookmarks(id) ON DELETE CASCADE,
+	created_at   TEXT NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_bookmarks_created ON bookmarks(created_at);
@@ -193,6 +211,11 @@ func (s *BookmarkService) AddBookmark(options AddBookmarkOptions) (*Bookmark, er
 			`INSERT INTO bookmark_tags (bookmark_id, tag_id) VALUES (?, ?) ON CONFLICT DO NOTHING`,
 			id, tagID,
 		); err != nil {
+			return nil, err
+		}
+	}
+	if sourceFile := strings.TrimSpace(derefString(options.SourceFile)); sourceFile != "" {
+		if err := recordSourceFile(tx, sourceFile, id, createdAt); err != nil {
 			return nil, err
 		}
 	}
@@ -385,7 +408,70 @@ func (s *BookmarkService) DeleteBookmark(id int64) error {
 	if _, err := tx.Exec(`DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tag_id FROM bookmark_tags)`); err != nil {
 		return err
 	}
+	// The ON DELETE CASCADE on source_files.bookmark_id also covers this; the
+	// explicit delete keeps the cleanup visible and robust if the foreign key
+	// pragma is ever disabled.
+	if _, err := tx.Exec(`DELETE FROM source_files WHERE bookmark_id = ?`, id); err != nil {
+		return err
+	}
 	return tx.Commit()
+}
+
+// recordSourceFile marks a markdown file as turned into a bookmark so it is
+// excluded from future AI generation sources. The file's content hash is
+// stored alongside the bookmark it produced: if the file is later edited its
+// hash changes and it is offered as a source again. Best effort — if the file
+// cannot be read (e.g. deleted between generation and save) no record is made
+// and the file is offered again later.
+func recordSourceFile(tx *sql.Tx, fileName string, bookmarkID int64, createdAt string) error {
+	// Same guard as AIService.GenerateBookmark: only bare file names from the
+	// source folder are accepted.
+	if strings.ContainsAny(fileName, `/\`) || strings.Contains(fileName, "..") {
+		return fmt.Errorf("invalid source file name")
+	}
+	hash, err := fileHash(filepath.Join(markdownDir(), fileName))
+	if err != nil {
+		return nil
+	}
+	_, err = tx.Exec(`
+		INSERT INTO source_files (file_name, content_hash, bookmark_id, created_at)
+		VALUES (?, ?, ?, ?)
+		ON CONFLICT(file_name) DO UPDATE SET
+			content_hash = excluded.content_hash,
+			bookmark_id  = excluded.bookmark_id,
+			created_at   = excluded.created_at`,
+		fileName, hash, bookmarkID, createdAt,
+	)
+	return err
+}
+
+// fileHash returns the hex-encoded SHA-256 hash of a file's contents.
+func fileHash(path string) (string, error) {
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	hash := sha256.Sum256(content)
+	return hex.EncodeToString(hash[:]), nil
+}
+
+// sourceFileHashes returns the recorded content hash for each markdown file
+// that has already been turned into a bookmark.
+func (s *BookmarkService) sourceFileHashes() (map[string]string, error) {
+	rows, err := s.db.Query(`SELECT file_name, content_hash FROM source_files`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	hashes := make(map[string]string)
+	for rows.Next() {
+		var name, hash string
+		if err := rows.Scan(&name, &hash); err != nil {
+			return nil, err
+		}
+		hashes[name] = hash
+	}
+	return hashes, rows.Err()
 }
 
 // CreateCollection adds a new (empty) collection. Names are unique,

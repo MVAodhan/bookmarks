@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { BookmarkService } from '../../bindings/changeme';
+import { AIService, BookmarkService } from '../../bindings/changeme';
 import { parseTags } from '../lib/tags';
 import type { BookmarkRecord } from '../types';
-import { ChevronDownIcon, CloseIcon } from './icons';
+import { ChevronDownIcon, CloseIcon, SparklesIcon } from './icons';
 
 interface AddBookmarkDialogProps {
   open: boolean;
   /** Selectable collection names ("Unsorted" is always offered first). */
   collections: string[];
+  /** When true, the dialog first generates fields from a prompt via AIService. */
+  aiMode?: boolean;
   onClose: () => void;
   onAdded: (bookmark: BookmarkRecord) => void;
 }
@@ -16,6 +18,7 @@ interface AddBookmarkDialogProps {
 export default function AddBookmarkDialog({
   open,
   collections,
+  aiMode = false,
   onClose,
   onAdded,
 }: AddBookmarkDialogProps) {
@@ -32,7 +35,17 @@ export default function AddBookmarkDialog({
   const [showAdditional, setShowAdditional] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // AI mode: fields are generated from a markdown document in the source folder.
+  const [sourceFiles, setSourceFiles] = useState<string[]>([]);
+  const [sourceFile, setSourceFile] = useState('');
+  // The document the current field values were generated from, recorded when
+  // the bookmark is saved so the file is excluded from future AI sources.
+  const [generatedSource, setGeneratedSource] = useState('');
+  const [extraInstructions, setExtraInstructions] = useState('');
+  const [loadingSources, setLoadingSources] = useState(false);
+  const [generating, setGenerating] = useState(false);
   const urlRef = useRef<HTMLInputElement>(null);
+  const sourceRef = useRef<HTMLSelectElement>(null);
 
   // Live preview of the tags that will be saved.
   const tags = useMemo(() => parseTags(tagsInput), [tagsInput]);
@@ -58,10 +71,19 @@ export default function AddBookmarkDialog({
     setHighlights('');
     setFavorite(false);
     setShowAdditional(false);
+    setSourceFiles([]);
+    setSourceFile('');
+    setGeneratedSource('');
+    setExtraInstructions('');
+    setLoadingSources(false);
+    setGenerating(false);
     setError(null);
     setSubmitting(false);
     // Let the dialog mount before grabbing focus.
-    const focusTimer = setTimeout(() => urlRef.current?.focus(), 0);
+    const focusTimer = setTimeout(() => {
+      if (aiMode) sourceRef.current?.focus();
+      else urlRef.current?.focus();
+    }, 0);
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
     };
@@ -70,11 +92,62 @@ export default function AddBookmarkDialog({
       clearTimeout(focusTimer);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [open, onClose]);
+  }, [open, aiMode, onClose]);
+
+  // Load the markdown source list whenever the dialog opens in AI mode.
+  useEffect(() => {
+    if (!open || !aiMode) return;
+    let cancelled = false;
+    setLoadingSources(true);
+    AIService.ListSourceFiles()
+      .then((files) => {
+        if (cancelled) return;
+        const list = (files ?? []).filter((file): file is string => file !== null && file !== '');
+        setSourceFiles(list);
+        setSourceFile((current) => (list.includes(current) ? current : (list[0] ?? '')));
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : String(err));
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingSources(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, aiMode]);
 
   if (!open) return null;
 
   const collectionOptions = ['Unsorted', ...collections.filter((name) => name !== 'Unsorted')];
+
+  // Send the chosen document to the AI service, then let the user review and
+  // edit the generated fields before saving as usual.
+  const handleGenerate = async () => {
+    if (generating) return;
+    if (!sourceFile) {
+      setError('Choose a markdown file to generate from.');
+      return;
+    }
+    setGenerating(true);
+    setError(null);
+    try {
+      const suggestion = await AIService.GenerateBookmark(sourceFile, extraInstructions.trim(), collections);
+      if (!suggestion) throw new Error('The AI service returned nothing.');
+      setGeneratedSource(sourceFile);
+      if (suggestion.title) setTitle(suggestion.title);
+      if (suggestion.url) setUrl(suggestion.url);
+      if (suggestion.description) setDescription(suggestion.description);
+      if (suggestion.collection) setCollection(suggestion.collection);
+      if (suggestion.tags && suggestion.tags.length > 0) {
+        setTagsInput(suggestion.tags.join(', '));
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setGenerating(false);
+    }
+  };
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -108,6 +181,7 @@ export default function AddBookmarkDialog({
         coverUrl: coverUrl.trim() || null,
         highlights: highlights.trim() || null,
         favorite: favorite || null,
+        sourceFile: generatedSource || null,
       });
       if (!created) throw new Error('Adding the bookmark failed.');
       onAdded({ ...created, tags: created.tags ?? [] });
@@ -129,7 +203,7 @@ export default function AddBookmarkDialog({
       <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="add-bookmark-title">
         <header className="dialog-header">
           <h2 className="dialog-title" id="add-bookmark-title">
-            Add Bookmark
+            {aiMode ? 'Add Bookmark with AI' : 'Add Bookmark'}
           </h2>
           <button type="button" className="icon-btn" aria-label="Close" title="Close" onClick={onClose}>
             <CloseIcon size={16} />
@@ -137,6 +211,58 @@ export default function AddBookmarkDialog({
         </header>
 
         <form className="dialog-body" onSubmit={handleSubmit}>
+          {aiMode && (
+            <div className="field ai-prompt-field">
+              <label className="field-label" htmlFor="bookmark-ai-source">
+                Source document
+              </label>
+              <select
+                id="bookmark-ai-source"
+                ref={sourceRef}
+                className="field-select"
+                value={sourceFile}
+                onChange={(event) => setSourceFile(event.target.value)}
+                disabled={loadingSources || sourceFiles.length === 0}
+              >
+                {loadingSources && <option value="">Loading markdown files…</option>}
+                {!loadingSources && sourceFiles.length === 0 && (
+                  <option value="">No markdown files found</option>
+                )}
+                {sourceFiles.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+
+              <label className="field-label" htmlFor="bookmark-ai-instructions">
+                Extra instructions (optional)
+              </label>
+              <input
+                id="bookmark-ai-instructions"
+                className="field-input"
+                type="text"
+                placeholder="e.g. Keep the description under two sentences"
+                value={extraInstructions}
+                onChange={(event) => setExtraInstructions(event.target.value)}
+                autoComplete="off"
+              />
+
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={handleGenerate}
+                disabled={generating || loadingSources || !sourceFile}
+              >
+                <SparklesIcon size={14} className="ai-icon" />
+                {generating ? 'Generating…' : 'Generate fields with AI'}
+              </button>
+              <span className="field-hint">
+                Fields are generated from the selected document — review and edit them before saving.
+              </span>
+            </div>
+          )}
+
           <label className="field">
             <span className="field-label">URL</span>
             <input

@@ -17,6 +17,11 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+// The app icon, shown in the macOS About panel ("About <app>" in the app menu).
+//
+//go:embed build/appicon.png
+var appIcon []byte
+
 func init() {
 	// Register a custom event whose associated data type is string.
 	// This is not required, but the binding generator will pick up registered events
@@ -42,10 +47,18 @@ func main() {
 	// 'Bind' is a list of Go struct instances. The frontend has access to the methods of these instances.
 	// 'Mac' options tailor the application when running an macOS.
 	app := application.New(application.Options{
-		Name:        "myapp",
-		Description: "A demo of using raw HTML & CSS",
+		Name: "Gollama",
+		// Shown in the macOS About panel (app menu → "About myapp"). The credit
+		// attributes the app icon; the native panel renders this as plain text.
+		Description: "Local-first bookmark manager.\n\nApp icon by Maria Letta " +
+			"(Free Gophers Pack, CC0 1.0).\n" +
+			"https://github.com/MariaLetta/free-gophers-pack",
+		Icon: appIcon,
 		Services: []application.Service{
 			application.NewService(bookmarkService),
+			// AIService needs the bookmark store to exclude already-bookmarked
+			// files from its generation source list.
+			application.NewService(&AIService{bookmarks: bookmarkService}),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

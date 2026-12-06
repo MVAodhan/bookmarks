@@ -4,7 +4,7 @@
         <key>CFBundlePackageType</key>
             <string>APPL</string>
         <key>CFBundleName</key>
-            <string>My Product</string>
+            <string>Gollama</string>
         <key>CFBundleExecutable</key>
             <string>myapp</string>
         <key>CFBundleIdentifier</key>

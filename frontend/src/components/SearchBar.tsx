@@ -1,16 +1,18 @@
 import { forwardRef } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDownIcon, PlusIcon, SearchIcon } from './icons';
+import { ChevronDownIcon, DownloadIcon, InfoIcon, PlusIcon, SearchIcon, SparklesIcon } from './icons';
 
 interface SearchBarProps {
   query: string;
   onQueryChange: (query: string) => void;
   onAddBookmark: () => void;
+  onAddBookmarkAI: () => void;
   onImportCSV: () => void;
+  onAbout: () => void;
 }
 
 const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function SearchBar(
-  { query, onQueryChange, onAddBookmark, onImportCSV },
+  { query, onQueryChange, onAddBookmark, onAddBookmarkAI, onImportCSV, onAbout },
   ref,
 ) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -71,10 +73,20 @@ const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(function SearchBa
         {menuOpen && (
           <div className="split-menu" ref={menuRef} role="menu">
             <button type="button" role="menuitem" onClick={() => runAction(onAddBookmark)}>
+              <PlusIcon size={14} />
               Add bookmark…
             </button>
+            <button type="button" role="menuitem" onClick={() => runAction(onAddBookmarkAI)}>
+              <SparklesIcon size={14} className="menu-ai-icon" />
+              Add bookmark with AI…
+            </button>
             <button type="button" role="menuitem" onClick={() => runAction(onImportCSV)}>
+              <DownloadIcon size={14} />
               Import CSV…
+            </button>
+            <button type="button" role="menuitem" onClick={() => runAction(onAbout)}>
+              <InfoIcon size={14} />
+              About
             </button>
           </div>
         )}
